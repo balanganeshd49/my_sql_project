@@ -1,0 +1,393 @@
+/*
+   TASK 1: DATABASE DESIGN AND NORMALIZATION
+   DOMAIN: TELECOMMUNICATIONS PROVIDER
+*/
+
+/* 
+   TABLE 1: Customers
+   Stores core customer identification details
+ */
+CREATE TABLE Customers (
+    customer_id INT PRIMARY KEY,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+/* 
+   TABLE 2: Customer_Demographics
+   Stores demographic information related to customers
+ */
+CREATE TABLE Customer_Demographics (
+    demographic_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    age_hh1 INT,
+    age_hh2 INT,
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/*
+   TABLE 3: Contracts
+   Stores contract-related information
+*/
+CREATE TABLE Contracts (
+    contract_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    contract_length INT CHECK (contract_length >= 0),
+    months_in_service INT CHECK (months_in_service >= 0),
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/*
+   TABLE 4: Services
+   Represents telecom services (Voice, Data, Roaming)
+ */
+CREATE TABLE Services (
+    service_id INT AUTO_INCREMENT PRIMARY KEY,
+    service_name VARCHAR(50) NOT NULL UNIQUE
+);
+
+/* 
+   TABLE 5: Customer_Services (Junction Table)
+   Resolves many-to-many relationship between
+   Customers and Services
+*/
+CREATE TABLE Customer_Services (
+    customer_id INT NOT NULL,
+    service_id INT NOT NULL,
+    PRIMARY KEY (customer_id, service_id),
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id),
+    FOREIGN KEY (service_id) REFERENCES Services(service_id)
+);
+
+/* 
+   TABLE 6: Usage_Statistics
+   Captures customer service usage metrics
+ */
+CREATE TABLE Usage_Statistics (
+    usage_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    monthly_minutes DECIMAL(10,2),
+    dropped_calls INT,
+    blocked_calls INT,
+    roaming_calls INT,
+    perc_change_minutes DECIMAL(6,2),
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/* 
+   TABLE 7: Billing
+   Stores billing and revenue-related information
+*/
+CREATE TABLE Billing (
+    billing_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    monthly_revenue DECIMAL(10,2),
+    total_recurring_charge DECIMAL(10,2),
+    perc_change_revenue DECIMAL(6,2),
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/* 
+   TABLE 8: Payments
+   Records customer payment details
+*/
+CREATE TABLE Payments (
+    payment_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    payment_method VARCHAR(50),
+    payment_date DATE,
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/* 
+   TABLE 9: Churn_Status
+   Identifies whether a customer has churned
+*/
+CREATE TABLE Churn_Status (
+    churn_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    churn_flag BOOLEAN NOT NULL,
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/* 
+   TABLE 10: Support_Interactions
+   Records customer interactions with support services
+*/
+CREATE TABLE Support_Interactions (
+    interaction_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_id INT NOT NULL,
+    customer_care_calls INT,
+    FOREIGN KEY (customer_id) REFERENCES Customers(customer_id)
+);
+
+/* 
+TASK 2A: SAMPLE DATA POPULATION 
+Insert into Customers 
+*/
+INSERT INTO Customers (customer_id) VALUES
+(1001),(1002),(1003),(1004),(1005);
+
+
+INSERT INTO Customer_Demographics (customer_id, age_hh1, age_hh2) VALUES
+(1001, 35, 30),
+(1002, 45, 40),
+(1003, 28, NULL),
+(1004, 55, 50),
+(1005, 38, 34);
+
+
+INSERT INTO Contracts (customer_id, contract_length, months_in_service) VALUES
+(1001, 24, 18),
+(1002, 12, 10),
+(1003, 36, 30),
+(1004, 24, 22),
+(1005, 12, 6);
+
+
+INSERT INTO Services (service_name) VALUES
+('Voice'),
+('Data'),
+('Roaming');
+
+
+INSERT INTO Customer_Services (customer_id, service_id) VALUES
+(1001, 1),
+(1001, 2),
+(1002, 1),
+(1003, 2),
+(1003, 3),
+(1004, 1),
+(1005, 2);
+
+
+INSERT INTO Usage_Statistics
+(customer_id, monthly_minutes, dropped_calls, blocked_calls, roaming_calls, perc_change_minutes)
+VALUES
+(1001, 450.5, 3, 1, 0, 5.2),
+(1002, 300.0, 5, 2, 1, -2.1),
+(1003, 600.8, 1, 0, 5, 8.9),
+(1004, 520.3, 2, 1, 0, 3.4),
+(1005, 200.0, 6, 4, 2, -6.5);
+
+
+INSERT INTO Billing
+(customer_id, monthly_revenue, total_recurring_charge, perc_change_revenue)
+VALUES
+(1001, 65.50, 60.00, 4.2),
+(1002, 45.00, 40.00, -3.1),
+(1003, 85.75, 80.00, 6.5),
+(1004, 70.25, 65.00, 2.8),
+(1005, 35.00, 30.00, -5.0);
+
+
+INSERT INTO Payments (customer_id, payment_method, payment_date) VALUES
+(1001, 'Credit Card', '2025-01-10'),
+(1002, 'Debit Card', '2025-01-12'),
+(1003, 'Net Banking', '2025-01-08'),
+(1004, 'Credit Card', '2025-01-15'),
+(1005, 'UPI', '2025-01-18');
+
+
+INSERT INTO Churn_Status (customer_id, churn_flag) VALUES
+(1001, FALSE),
+(1002, TRUE),
+(1003, FALSE),
+(1004, FALSE),
+(1005, TRUE);
+
+
+INSERT INTO Support_Interactions (customer_id, customer_care_calls) VALUES
+(1001, 2),
+(1002, 6),
+(1003, 1),
+(1004, 3),
+(1005, 5);
+
+
+/* 
+TASK 2B: View Creation
+Insert into Customers 
+*/
+
+/* 
+   VIEW 1: Customer Revenue Summary
+*/
+CREATE VIEW vw_customer_revenue_summary AS
+SELECT
+    c.customer_id,
+    AVG(b.monthly_revenue) AS avg_monthly_revenue,
+    SUM(b.total_recurring_charge) AS total_recurring_charge
+FROM Customers c
+JOIN Billing b ON c.customer_id = b.customer_id
+GROUP BY c.customer_id;
+
+
+/*
+   VIEW 2: Customer Usage and Churn Trend
+*/
+CREATE VIEW vw_usage_churn_trend AS
+SELECT
+    u.customer_id,
+    u.monthly_minutes,
+    u.perc_change_minutes,
+    c.churn_flag
+FROM Usage_Statistics u
+JOIN Churn_Status c ON u.customer_id = c.customer_id;
+
+/* 
+   Task 3: Advanced SQL Queries for Analytics
+*/
+
+/* 
+   QUERY 1: High-Value Customers and Churn Risk
+   (CASE + Aggregate + Subquery)
+*/
+
+SELECT
+    CustomerID,
+    MonthlyRevenue,
+    Churn,
+    CASE
+        WHEN MonthlyRevenue >= 100 THEN 'Very High Value'
+        WHEN MonthlyRevenue >= 50 THEN 'High Value'
+        ELSE 'Normal Value'
+    END AS customer_segment
+FROM cell2celltrain
+WHERE MonthlyRevenue > (
+    SELECT AVG(MonthlyRevenue)
+    FROM cell2celltrain
+);
+
+/* 
+   QUERY 2: Revenue Comparison by Churn Status
+   (GROUP BY + HAVING + Aggregates)
+*/
+
+SELECT
+    Churn,
+    COUNT(*) AS customer_count,
+    AVG(MonthlyRevenue) AS avg_revenue
+FROM cell2celltrain
+GROUP BY Churn
+HAVING AVG(MonthlyRevenue) > 30;
+
+
+/* 
+   QUERY 3: Top Customers Using Window Function
+   (WINDOW FUNCTION – RANK)
+*/
+
+SELECT
+    CustomerID,
+    MonthlyRevenue,
+    RANK() OVER (ORDER BY MonthlyRevenue DESC) AS revenue_rank
+FROM cell2celltrain
+LIMIT 10;
+
+/* 
+   QUERY 4: Multi-Table JOIN using Derived Tables 
+*/
+SELECT
+    u.CustomerID,
+    u.MonthlyMinutes,
+    r.avg_revenue,
+    c.Churn
+FROM
+    (SELECT CustomerID, MonthlyMinutes FROM cell2celltrain) u
+JOIN
+    (SELECT CustomerID, MonthlyRevenue AS avg_revenue FROM cell2celltrain) r
+    ON u.CustomerID = r.CustomerID
+JOIN
+    (SELECT CustomerID, Churn FROM cell2celltrain) c
+    ON u.CustomerID = c.CustomerID
+WHERE u.MonthlyMinutes > 500;
+
+/* 
+   QUERY 5: Stored Procedure + Function
+*/
+
+DELIMITER //
+
+CREATE FUNCTION churn_risk_label(churn_status VARCHAR(10))
+RETURNS VARCHAR(20)
+DETERMINISTIC
+BEGIN
+    RETURN CASE
+        WHEN churn_status = 'Yes' THEN 'High Risk'
+        ELSE 'Low Risk'
+    END;
+END //
+
+DELIMITER ;
+
+DELIMITER //
+
+CREATE PROCEDURE get_high_revenue_customers()
+BEGIN
+    SELECT
+        CustomerID,
+        MonthlyRevenue,
+        churn_risk_label(Churn) AS churn_risk
+    FROM cell2celltrain
+    WHERE MonthlyRevenue > 50;
+END //
+
+DELIMITER ;
+
+CALL get_high_revenue_customers();
+
+/*
+Task 5.1: Baseline Query (Before Optimization)
+*/
+
+SELECT
+    CustomerID,
+    MonthlyRevenue,
+    Churn
+FROM cell2celltrain
+WHERE MonthlyRevenue > 50;
+
+/*
+Task 5.2: Check Execution Plan (Before Index)
+*/
+
+EXPLAIN
+SELECT
+    CustomerID,
+    MonthlyRevenue,
+    Churn
+FROM cell2celltrain
+WHERE MonthlyRevenue > 50;
+
+/*
+Task 5.3: Create Index (Optimization Step)
+*/
+
+CREATE INDEX idx_cell2cell_monthlyrevenue
+ON cell2celltrain (MonthlyRevenue);
+
+/*
+Task 5.4: Optimized Query (After Index)
+*/
+
+SELECT
+    CustomerID,
+    MonthlyRevenue,
+    Churn
+FROM cell2celltrain
+WHERE MonthlyRevenue > 50;
+
+/*
+Task 5.5: Verify Index Usage (After Optimization)
+*/
+
+EXPLAIN
+SELECT
+    CustomerID,
+    MonthlyRevenue,
+    Churn
+FROM cell2celltrain FORCE INDEX (idx_cell2cell_monthlyrevenue)
+WHERE MonthlyRevenue > 50;
+
+
+
